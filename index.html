@@ -73,10 +73,19 @@
         <section class="panel-section hidden" data-panel="study">
           <h2>棋谱做题</h2>
           <label class="field">
-            <span>棋谱</span>
-            <select id="gameSelect"></select>
+            <span>内容</span>
+            <select id="typeFilter">
+              <option value="all">全部</option>
+              <option value="problem">局部题</option>
+              <option value="game">经典棋谱</option>
+              <option value="custom">我的棋谱</option>
+            </select>
           </label>
           <label class="field">
+            <span>题目</span>
+            <select id="gameSelect"></select>
+          </label>
+          <label class="field" id="moveField">
             <span>题目手数</span>
             <input id="quizMove" type="number" min="1" value="1" />
           </label>
@@ -103,6 +112,7 @@
         </section>
       </aside>
     </main>
+    <script src="content.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

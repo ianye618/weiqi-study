@@ -6,8 +6,12 @@ const STORAGE_KEY = "go-study-library-v1";
 const demoGames = [
   {
     id: "demo-19-shusaku",
+    type: "game",
+    builtIn: true,
+    category: "示例",
     name: "示例棋谱：秀策流开局",
     size: 19,
+    setup: [],
     moves: [
       move("pd", BLACK),
       move("dd", WHITE),
@@ -29,8 +33,12 @@ const demoGames = [
   },
   {
     id: "demo-13-fuseki",
+    type: "game",
+    builtIn: true,
+    category: "示例",
     name: "示例棋谱：13 路布局",
     size: 13,
+    setup: [],
     moves: [
       move("jj", BLACK),
       move("dd", WHITE),
@@ -48,8 +56,12 @@ const demoGames = [
   },
   {
     id: "demo-9-capture",
+    type: "game",
+    builtIn: true,
+    category: "示例",
     name: "基础题：征吃方向",
     size: 9,
+    setup: [],
     moves: [
       move("ee", BLACK),
       move("de", WHITE),
@@ -79,6 +91,7 @@ const state = {
   lastMove: null,
   games: [],
   selectedGameId: "",
+  typeFilter: "problem",
   quiz: null,
 };
 
@@ -89,8 +102,10 @@ const moveCount = document.querySelector("#moveCount");
 const blackCaptures = document.querySelector("#blackCaptures");
 const whiteCaptures = document.querySelector("#whiteCaptures");
 const editMode = document.querySelector("#editMode");
+const typeFilter = document.querySelector("#typeFilter");
 const gameSelect = document.querySelector("#gameSelect");
 const quizMove = document.querySelector("#quizMove");
+const moveField = document.querySelector("#moveField");
 const quizMeta = document.querySelector("#quizMeta");
 const quizResult = document.querySelector("#quizResult");
 const libraryList = document.querySelector("#libraryList");
@@ -131,6 +146,46 @@ function serialize(board) {
 
 function cloneBoard(board = state.board) {
   return board.slice();
+}
+
+function normalizeEntry(entry, fallback = {}) {
+  return {
+    ...fallback,
+    ...entry,
+    type: entry.type || "game",
+    category: entry.category || fallback.category || (entry.builtIn ? "内置" : "我的棋谱"),
+    setup: Array.isArray(entry.setup) ? entry.setup : [],
+    builtIn: Boolean(entry.builtIn || fallback.builtIn),
+  };
+}
+
+function filteredEntries() {
+  if (state.typeFilter === "all") return state.games;
+  if (state.typeFilter === "custom") return state.games.filter((entry) => !entry.builtIn);
+  if (state.typeFilter === "game") {
+    return state.games.filter((entry) => entry.type === "game" && entry.builtIn);
+  }
+  return state.games.filter((entry) => entry.type === state.typeFilter);
+}
+
+function getSelectedEntry() {
+  const entries = filteredEntries();
+  if (!entries.length) return null;
+  return entries.find((entry) => entry.id === state.selectedGameId) || entries[0];
+}
+
+function applySetup(board, setup, size) {
+  for (const item of setup || []) {
+    if (item.x < 0 || item.y < 0 || item.x >= size || item.y >= size) continue;
+    board[idx(item.x, item.y, size)] = item.color;
+  }
+  return board;
+}
+
+function entryMeta(entry) {
+  if (entry.type === "problem") return `${entry.category} · ${entry.size} 路 · 局部题`;
+  const setupText = entry.setup?.length ? ` · 预置 ${entry.setup.length} 子` : "";
+  return `${entry.category} · ${entry.size} 路 · ${entry.moves.length} 手${setupText}`;
 }
 
 function resetGame(size = state.size) {
@@ -304,11 +359,16 @@ function saveCurrentGame() {
 
   const game = {
     id: `manual-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    type: "game",
+    builtIn: false,
+    category: "我的棋谱",
     name: name.trim(),
     size: state.size,
+    setup: [],
     moves: state.moves.map((item) => ({ ...item })),
   };
   state.games.push(game);
+  state.typeFilter = "custom";
   state.selectedGameId = game.id;
   saveGames();
   render();
@@ -396,8 +456,14 @@ function renderStats() {
 function renderLibrary() {
   gameSelect.innerHTML = "";
   libraryList.innerHTML = "";
+  typeFilter.value = state.typeFilter;
 
-  for (const game of state.games) {
+  const entries = filteredEntries();
+  if (!entries.some((entry) => entry.id === state.selectedGameId)) {
+    state.selectedGameId = entries[0]?.id || "";
+  }
+
+  for (const game of entries) {
     const option = document.createElement("option");
     option.value = game.id;
     option.textContent = game.name;
@@ -407,16 +473,16 @@ function renderLibrary() {
     item.className = `game-item ${game.id === state.selectedGameId ? "active" : ""}`;
     item.type = "button";
     item.dataset.gameId = game.id;
-    item.innerHTML = `<strong>${escapeHtml(game.name)}</strong><span class="game-meta">${game.size} 路 · ${game.moves.length} 手</span>`;
+    item.innerHTML = `<strong>${escapeHtml(game.name)}</strong><span class="game-meta">${escapeHtml(entryMeta(game))}</span>`;
     libraryList.appendChild(item);
   }
 
-  if (!state.selectedGameId && state.games.length) {
-    state.selectedGameId = state.games[0].id;
-  }
   gameSelect.value = state.selectedGameId;
-  const selected = getSelectedGame();
-  quizMove.max = selected ? String(selected.moves.length) : "1";
+  const selected = getSelectedEntry();
+  const isProblem = selected?.type === "problem";
+  moveField.classList.toggle("hidden", Boolean(isProblem));
+  quizMove.max = selected?.moves ? String(selected.moves.length) : "1";
+  quizMove.disabled = Boolean(isProblem);
 }
 
 function renderPanels() {
@@ -443,23 +509,27 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-function getSelectedGame() {
-  return state.games.find((game) => game.id === state.selectedGameId) || state.games[0] || null;
-}
-
 function saveGames() {
-  const customGames = state.games.filter((game) => !game.id.startsWith("demo-"));
+  const customGames = state.games.filter((game) => !game.builtIn);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(customGames));
 }
 
 function loadGames() {
+  const pack = window.GO_CONTENT_PACK || {};
+  const builtInEntries = [
+    ...(pack.problems || []),
+    ...(pack.classicGames || []),
+    ...demoGames,
+  ].map((entry) => normalizeEntry(entry, { builtIn: true }));
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    state.games = [...demoGames, ...stored];
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]").map((entry) =>
+      normalizeEntry(entry, { builtIn: false, category: "我的棋谱" }),
+    );
+    state.games = [...builtInEntries, ...stored];
   } catch {
-    state.games = demoGames.slice();
+    state.games = builtInEntries;
   }
-  state.selectedGameId = state.games[0]?.id || "";
+  state.selectedGameId = filteredEntries()[0]?.id || state.games[0]?.id || "";
 }
 
 function parseSgfCollection(text, fallbackName = "导入棋谱") {
@@ -490,12 +560,31 @@ function parseSgfCollection(text, fallbackName = "导入棋谱") {
     const playerSuffix = blackMatch || whiteMatch ? `：${blackMatch?.[1] || "黑"} vs ${whiteMatch?.[1] || "白"}` : "";
     games.push({
       id: `sgf-${Date.now()}-${index}-${Math.random().toString(16).slice(2)}`,
+      type: "game",
+      builtIn: false,
+      category: "我的棋谱",
       name: nameMatch?.[1] || `${fallbackName}${chunks.length > 1 ? ` ${index + 1}` : ""}${playerSuffix}`,
       size,
+      setup: [
+        ...parseSetupStones(chunk, "AB", BLACK, size),
+        ...parseSetupStones(chunk, "AW", WHITE, size),
+      ],
       moves: moves.filter((item) => item.x >= 0 && item.y >= 0 && item.x < size && item.y < size),
     });
   });
   return games;
+}
+
+function parseSetupStones(sgf, property, color, size) {
+  const match = sgf.match(new RegExp(`${property}((?:\\[[a-z]{2}\\])+)`, "i"));
+  if (!match) return [];
+  return [...match[1].matchAll(/\[([a-z])([a-z])\]/g)]
+    .map((item) => ({
+      x: item[1].charCodeAt(0) - 97,
+      y: item[2].charCodeAt(0) - 97,
+      color,
+    }))
+    .filter((item) => item.x >= 0 && item.y >= 0 && item.x < size && item.y < size);
 }
 
 function splitSgfGames(text) {
@@ -519,7 +608,7 @@ function splitSgfGames(text) {
 }
 
 function buildPositionFromGame(game, moveNumber) {
-  let board = emptyBoard(game.size);
+  let board = applySetup(emptyBoard(game.size), game.setup, game.size);
   const captures = { [BLACK]: 0, [WHITE]: 0 };
   const snapshots = [serialize(board)];
   const limit = Math.max(0, Math.min(moveNumber - 1, game.moves.length));
@@ -537,8 +626,16 @@ function buildPositionFromGame(game, moveNumber) {
 }
 
 function startQuiz(moveNumber = Number(quizMove.value)) {
-  const game = getSelectedGame();
+  const game = getSelectedEntry();
   if (!game) return;
+  if (game.type === "problem") {
+    startProblemQuiz(game);
+    return;
+  }
+  startGameQuiz(game, moveNumber);
+}
+
+function startGameQuiz(game, moveNumber = Number(quizMove.value)) {
   const targetIndex = Math.max(0, Math.min(moveNumber - 1, game.moves.length - 1));
   const target = game.moves[targetIndex];
   const position = buildPositionFromGame(game, targetIndex + 1);
@@ -552,9 +649,11 @@ function startQuiz(moveNumber = Number(quizMove.value)) {
   state.turn = target.color;
   state.lastMove = null;
   state.quiz = {
+    kind: "game",
     gameId: game.id,
     moveNumber: targetIndex + 1,
     target,
+    explanation: "",
     showHint: false,
     solved: false,
   };
@@ -564,6 +663,32 @@ function startQuiz(moveNumber = Number(quizMove.value)) {
   quizResult.className = "";
   render();
   setStatus(`做题模式：找出第 ${targetIndex + 1} 手。`);
+}
+
+function startProblemQuiz(problem) {
+  const board = applySetup(emptyBoard(problem.size), problem.setup, problem.size);
+  state.mode = "study";
+  state.size = problem.size;
+  state.board = board;
+  state.captures = { [BLACK]: 0, [WHITE]: 0 };
+  state.snapshots = [serialize(state.board)];
+  state.history = [];
+  state.turn = problem.answer.color;
+  state.lastMove = null;
+  state.quiz = {
+    kind: "problem",
+    gameId: problem.id,
+    moveNumber: 1,
+    target: problem.answer,
+    explanation: problem.explanation || "",
+    showHint: false,
+    solved: false,
+  };
+  quizMeta.textContent = `${problem.name} · ${problem.prompt || `${colorName(problem.answer.color)}先`}`;
+  quizResult.textContent = "请在棋盘上点出正解。";
+  quizResult.className = "";
+  render();
+  setStatus(`局部题：${problem.prompt || "请找正解。"}`);
 }
 
 function answerQuiz(x, y) {
@@ -582,7 +707,9 @@ function answerQuiz(x, y) {
       state.lastMove = { x, y };
     }
     state.quiz.solved = true;
-    quizResult.textContent = `正确：${coordLabel(x, y)}`;
+    quizResult.textContent = state.quiz.explanation
+      ? `正确：${coordLabel(x, y)}。${state.quiz.explanation}`
+      : `正确：${coordLabel(x, y)}`;
     quizResult.className = "correct";
     setStatus("答对了，可以进入下一题。");
     render();
@@ -595,8 +722,15 @@ function answerQuiz(x, y) {
 }
 
 function nextQuiz() {
-  const game = getSelectedGame();
+  const game = getSelectedEntry();
   if (!game) return;
+  if (game.type === "problem") {
+    const entries = filteredEntries();
+    const index = entries.findIndex((entry) => entry.id === game.id);
+    state.selectedGameId = entries[(index + 1 + entries.length) % entries.length].id;
+    startQuiz();
+    return;
+  }
   const current = state.quiz?.moveNumber || Number(quizMove.value) || 1;
   const next = current >= game.moves.length ? 1 : current + 1;
   startQuiz(next);
@@ -623,6 +757,7 @@ async function importSgf() {
   }
 
   state.games.push(...imported);
+  state.typeFilter = "custom";
   state.selectedGameId = imported[0].id;
   saveGames();
   sgfText.value = "";
@@ -677,9 +812,16 @@ document.querySelectorAll("[data-tool]").forEach((button) => {
 
 gameSelect.addEventListener("change", () => {
   state.selectedGameId = gameSelect.value;
-  const selected = getSelectedGame();
-  quizMove.max = selected ? String(selected.moves.length) : "1";
+  const selected = getSelectedEntry();
+  quizMove.max = selected?.moves ? String(selected.moves.length) : "1";
   renderLibrary();
+});
+
+typeFilter.addEventListener("change", () => {
+  state.typeFilter = typeFilter.value;
+  state.selectedGameId = filteredEntries()[0]?.id || "";
+  state.quiz = null;
+  render();
 });
 
 libraryList.addEventListener("click", (event) => {
