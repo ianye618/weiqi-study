@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>围棋学习器</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="workspace">
+        <header class="topbar">
+          <div>
+            <h1>围棋学习器</h1>
+            <p id="statusText">黑先，请落子。</p>
+          </div>
+          <div class="mode-tabs" role="tablist" aria-label="模式">
+            <button class="tab active" data-mode="play" type="button">摆棋</button>
+            <button class="tab" data-mode="study" type="button">做题</button>
+          </div>
+        </header>
+
+        <div class="board-area">
+          <div id="board" class="go-board" aria-label="围棋棋盘"></div>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <section class="panel-section" data-panel="play">
+          <h2>自对弈</h2>
+          <div class="segmented" aria-label="棋盘大小">
+            <button class="segment active" data-size="19" type="button">19 路</button>
+            <button class="segment" data-size="13" type="button">13 路</button>
+            <button class="segment" data-size="9" type="button">9 路</button>
+          </div>
+          <div class="stats-grid">
+            <div>
+              <span>当前</span>
+              <strong id="turnLabel">黑</strong>
+            </div>
+            <div>
+              <span>手数</span>
+              <strong id="moveCount">0</strong>
+            </div>
+            <div>
+              <span>黑提</span>
+              <strong id="blackCaptures">0</strong>
+            </div>
+            <div>
+              <span>白提</span>
+              <strong id="whiteCaptures">0</strong>
+            </div>
+          </div>
+          <div class="button-row">
+            <button id="undoBtn" class="icon-button" title="悔棋" type="button">↶</button>
+            <button id="passBtn" type="button">停一手</button>
+            <button id="resetBtn" type="button">清空棋盘</button>
+            <button id="saveGameBtn" type="button">保存棋谱</button>
+          </div>
+          <div class="editor-tools">
+            <label>
+              <input id="editMode" type="checkbox" />
+              编辑摆子
+            </label>
+            <div class="tool-row" aria-label="编辑工具">
+              <button class="stone-tool black active" data-tool="black" title="放黑子" type="button"></button>
+              <button class="stone-tool white" data-tool="white" title="放白子" type="button"></button>
+              <button class="stone-tool erase" data-tool="erase" title="擦除" type="button">×</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section hidden" data-panel="study">
+          <h2>棋谱做题</h2>
+          <label class="field">
+            <span>棋谱</span>
+            <select id="gameSelect"></select>
+          </label>
+          <label class="field">
+            <span>题目手数</span>
+            <input id="quizMove" type="number" min="1" value="1" />
+          </label>
+          <div class="button-row">
+            <button id="startQuizBtn" type="button">开始</button>
+            <button id="hintBtn" type="button">提示</button>
+            <button id="nextQuizBtn" type="button">下一题</button>
+          </div>
+          <div class="quiz-card">
+            <span id="quizMeta">选择棋谱后开始。</span>
+            <strong id="quizResult">等待出题</strong>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <h2>棋谱库</h2>
+          <div class="library-list" id="libraryList"></div>
+          <details class="import-box">
+            <summary>导入 SGF 棋谱</summary>
+            <input id="sgfFile" type="file" accept=".sgf" multiple />
+            <textarea id="sgfText" placeholder="也可以把 SGF 内容粘贴到这里"></textarea>
+            <button id="importBtn" type="button">导入到棋谱库</button>
+          </details>
+        </section>
+      </aside>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>
